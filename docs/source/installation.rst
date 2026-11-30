@@ -125,6 +125,19 @@ Installation for slide readers
 
             pip install pyisyntax
 
+    .. tab-item:: KFBio
+
+        `kfbslide <https://github.com/yifanfeng97/kfbslide>`_ is a pure Python
+        reader for KFBio whole-slide images (``.kfb``) with an
+        OpenSlide-compatible API.
+
+        .. code-block:: bash
+
+            pip install kfbslide
+
+        It depends only on Pillow, so it installs on every platform Python
+        runs on, including Apple Silicon, and needs no system libraries.
+
     .. tab-item:: pylibCZIrw
 
         `pylibCZIrw <https://github.com/ZEISS/pylibczirw>`_ is the official
