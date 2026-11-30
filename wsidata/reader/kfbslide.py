@@ -1,4 +1,3 @@
-
 from pathlib import Path
 from typing import Union
 
@@ -37,20 +36,14 @@ class KFBSlideReader(OpenSlideReader):
             metadata = dict(reader.properties)
 
             # Normalize pyramid metadata for wsidata.
-            metadata["openslide.level-count"] = str(
-                reader.level_count
-            )
+            metadata["openslide.level-count"] = str(reader.level_count)
 
-            for level, (width, height) in enumerate(
-                reader.level_dimensions
-            ):
+            for level, (width, height) in enumerate(reader.level_dimensions):
                 prefix = f"openslide.level[{level}]"
 
                 metadata[f"{prefix}.width"] = str(width)
                 metadata[f"{prefix}.height"] = str(height)
-                metadata[f"{prefix}.downsample"] = str(
-                    reader.level_downsamples[level]
-                )
+                metadata[f"{prefix}.downsample"] = str(reader.level_downsamples[level])
 
             self.set_properties(metadata)
 
