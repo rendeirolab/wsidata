@@ -42,8 +42,6 @@ class KFBSlideReader(OpenSlideReader):
             metadata = dict(reader.properties)
 
             # Normalize pyramid metadata for wsidata.
-            metadata["openslide.level-count"] = str(reader.level_count)
-
             for level, (width, height) in enumerate(reader.level_dimensions):
                 prefix = f"openslide.level[{level}]"
 

@@ -395,6 +395,7 @@ def main() -> None:
     else:
         data = build_synthetic_kfb()
 
+    args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_bytes(data)
     digest = hashlib.sha256(data).hexdigest()
     print(f"wrote {args.output} ({len(data)} bytes, sha256 {digest})")

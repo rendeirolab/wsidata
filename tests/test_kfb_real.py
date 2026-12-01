@@ -1,9 +1,11 @@
-"""Tests for the KFB reader on a real KFBio-scanned slide.
+"""Tests for the KFB reader on a fixture built from real slide pixels.
 
 The fixture is built by ``scripts/make_test_kfb.py --real`` from the ADEL
 dataset's visual reference for slide HER2_001 (Zenodo 10.5281/zenodo.15872690,
 CC BY 4.0): a 1200 x 736 whole-slide image scanned on a KFB PRO 120 at 40x,
-cut into three levels (downsample 1, 2, 4) and a 600 x 368 macro image. The
+cut into three levels (downsample 1, 2, 4) and a 600 x 368 macro image. Its
+container is written by that script, not by KFBio, so these tests exercise
+real tissue and JPEG content rather than the vendor's exact file layout. The
 statistics below are measured from that fixture; tolerances cover libjpeg
 differences between platforms.
 """
