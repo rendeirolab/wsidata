@@ -35,5 +35,6 @@ To retrieve a reader class
     BioFormatsReader
     CuCIMReader
     ISyntaxReader
+    KFBSlideReader
     PylibCZIReader
     SpatialDataImage2DReader

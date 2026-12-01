@@ -111,6 +111,12 @@ def test_fastslide(test_slide):
     run_reader_test("fastslide", test_slide)
 
 
+@pytest.mark.skipif(skip_reader("kfbslide"), reason="kfbslide not installed")
+@pytest.mark.parametrize("slide", ["test_synthetic_kfb", "test_real_kfb"])
+def test_kfbslide(request, slide):
+    run_reader_test("kfbslide", request.getfixturevalue(slide))
+
+
 @pytest.mark.skipif(skip_reader("fastslide"), reason="fastslide not installed")
 def test_fastslide_reopens_after_detach(test_slide):
     """Regression: detach_reader() closed the slide, but get_region and
@@ -323,6 +329,8 @@ def reader_case(reader, *args):
         reader_case("openslide", "test_slide", None),
         reader_case("tiffslide", "test_slide", None),
         reader_case("fastslide", "test_slide", None),
+        reader_case("kfbslide", "test_synthetic_kfb", None),
+        reader_case("kfbslide", "test_real_kfb", None),
         reader_case("isyntax", "test_isyntax", None),
         # The scenes of this CZI have different pixels: a copy that lost its
         # scene reads other pixels
@@ -357,6 +365,8 @@ def test_reader_pickles_after_read(request, reader, slide, scene):
         reader_case("openslide", "test_slide"),
         reader_case("tiffslide", "test_slide"),
         reader_case("fastslide", "test_slide"),
+        reader_case("kfbslide", "test_synthetic_kfb"),
+        reader_case("kfbslide", "test_real_kfb"),
         reader_case("isyntax", "test_isyntax"),
     ],
 )
@@ -532,6 +542,10 @@ class TestExtensionIndex:
         # .isyntax should map to isyntax
         if "isyntax" in READERS:
             assert "isyntax" in idx.get(".isyntax", [])
+
+        # .kfb should map to kfbslide
+        if "kfbslide" in READERS:
+            assert "kfbslide" in idx.get(".kfb", [])
 
         # .svs should include openslide first (highest priority)
         if "openslide" in READERS:

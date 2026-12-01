@@ -42,6 +42,7 @@ bioformats = ["scyjava>=1.12.2"]
 cucim = ["cucim"]
 tiffslide = ["tiffslide"]
 fastslide = ["fastslide>=0.7.4"]
+kfbslide = ["kfbslide>=0.3.4"]
 isyntax = ["pyisyntax"]
 pylibczi = ["pylibCZIrw"]
 plot = ["matplotlib", "legendkit"]
@@ -129,6 +130,7 @@ dev = [
     "pandas-stubs>=2.3.0.250703",
     "tiffslide>=2.4.0",
     "fastslide>=0.7.4",
+    "kfbslide>=0.3.4",
     "scyjava>=1.12.5",
     "pyisyntax>=0.1.5",
     "pylibCZIrw>=6.0.0; python_version < '3.14'",

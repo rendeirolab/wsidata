@@ -23,6 +23,29 @@ def test_pyramid_slide():
 
 
 @pytest.fixture(scope="session")
+def test_synthetic_kfb():
+    # No real KFB file can be redistributed: KFBio slides are patient data and
+    # the vendor publishes no sample. scripts/make_test_kfb.py builds this
+    # small synthetic KFB with three levels and solid colour tiles; the
+    # uploaded copy is used unless a local build is present.
+    local = Path(__file__).parent / "data" / "synthetic.kfb"
+    if local.exists():
+        return str(local)
+    return hf_hub_download(REPO_ID, "synthetic.kfb", repo_type="dataset")
+
+
+@pytest.fixture(scope="session")
+def test_real_kfb():
+    # Real KFBio pixels: slide HER2_001 from the ADEL dataset (CC BY 4.0,
+    # 10.5281/zenodo.15872690), scanned on a KFB PRO 120 at 40x and cut down
+    # to three levels by scripts/make_test_kfb.py --real.
+    local = Path(__file__).parent / "data" / "real.kfb"
+    if local.exists():
+        return str(local)
+    return hf_hub_download(REPO_ID, "real.kfb", repo_type="dataset")
+
+
+@pytest.fixture(scope="session")
 def test_isyntax():
     return hf_hub_download(REPO_ID, "testslide.isyntax", repo_type="dataset")
 

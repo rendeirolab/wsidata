@@ -20,6 +20,7 @@ class ReaderRegistry(MutableMapping):
         "openslide",
         "tiffslide",
         "fastslide",
+        "kfbslide",
         "pylibczi",
         "bioformats",
         "cucim",
