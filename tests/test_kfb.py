@@ -7,8 +7,12 @@ real KFB file can be redistributed, so the colours are the ground truth here.
 ``tests/test_kfb_real.py`` covers the real-pixel fixture.
 """
 
+import importlib.util
+from pathlib import Path
+
 import numpy as np
 import pytest
+from PIL import Image
 
 from wsidata import open_wsi
 from wsidata.reader import READERS
@@ -59,6 +63,16 @@ def test_kfb_auto_detected_by_extension(test_synthetic_kfb):
     wsi = open_wsi(test_synthetic_kfb, store=None)
     assert wsi.reader.name == "kfbslide"
     assert wsi.properties.n_level == 3
+    wsi.close()
+
+
+def test_kfb_auto_detected_without_extension(test_synthetic_kfb, tmp_path):
+    """A .kfb under another name is still found by the reader priority list."""
+    renamed = tmp_path / "slide.bin"
+    renamed.write_bytes(Path(test_synthetic_kfb).read_bytes())
+
+    wsi = open_wsi(renamed, store=None)
+    assert wsi.reader.name == "kfbslide"
     wsi.close()
 
 
@@ -121,6 +135,38 @@ def test_kfbslide_region_spans_tiles(test_synthetic_kfb):
     wsi.close()
 
 
+def test_kfbslide_reads_across_the_chunk_boundary(tmp_path):
+    """A level wider than OpenSlide's 4096 px read chunk, at a fractional
+    downsample, must not show a seam. kfbslide maps a level-0 offset with
+    int(x / ds), so OpenSlide's chunk offsets would land a pixel off."""
+    spec = importlib.util.spec_from_file_location(
+        "make_test_kfb", Path(__file__).parents[1] / "scripts" / "make_test_kfb.py"
+    )
+    builder = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(builder)
+
+    width, height = 5000, 32
+    columns = (np.arange(width) % 251).astype(np.uint8)
+    base = np.tile(columns[None, :, None], (height, 1, 3))
+    image = Image.fromarray(base)
+    level = image.resize((1625, 10), Image.Resampling.LANCZOS)
+    data = builder._build_kfb(
+        [(40.0, image), (13.0, level)],
+        Image.new("RGB", (32, 16)),
+        None,
+        base_width=width,
+        base_height=height,
+    )
+    path = tmp_path / "wide.kfb"
+    path.write_bytes(data)
+
+    wsi = open_kfb(path)
+    region = wsi.read_region(0, 0, 1625, 10, level=1)
+    reference = wsi.reader.reader.read_region((0, 0), 1, (1625, 10)).convert("RGB")
+    np.testing.assert_array_equal(region, np.asarray(reference))
+    wsi.close()
+
+
 def test_kfbslide_pads_regions_outside_the_slide(test_synthetic_kfb):
     """Like the other readers, a read past the slide edge keeps the requested
     size, with black outside."""
@@ -147,9 +193,15 @@ def test_kfbslide_thumbnail(test_synthetic_kfb):
     wsi = open_kfb(test_synthetic_kfb)
 
     thumbnail = wsi.get_thumbnail(as_array=True)
-    # kfbslide falls back to the lowest pyramid level, 150 x 125.
+    # The lowest pyramid level, 150 x 125, is below the default size of 500,
+    # so it is returned unresized.
     assert thumbnail.shape == (125, 150, 3)
     assert wsi.thumbnail.size == (150, 125)
+
+    # kfbslide ignores the size it is asked for; the reader fits it itself.
+    small = wsi.get_thumbnail(as_array=True, size=50)
+    assert max(small.shape[:2]) <= 50
+    assert small.shape[0] / small.shape[1] == pytest.approx(500 / 600, rel=0.1)
     wsi.close()
 
 

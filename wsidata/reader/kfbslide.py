@@ -1,6 +1,8 @@
 from pathlib import Path
 from typing import Union
 
+import numpy as np
+
 from ._reader_registry import register
 from .openslide import OpenSlideReader
 
@@ -22,6 +24,10 @@ class KFBSlideReader(OpenSlideReader):
     pkg_namespaces = "kfbslide"
     pkgs = ["kfbslide"]
     extensions = (".kfb",)
+    # kfbslide maps a level-0 offset to level pixels with int(x / ds), which
+    # OpenSlide's piece offsets do not line up with (same reason as
+    # TiffSlideReader)
+    _chunk_px = None
 
     def __init__(
         self,
@@ -55,3 +61,13 @@ class KFBSlideReader(OpenSlideReader):
         from kfbslide import OpenSlide
 
         self.set_reader(OpenSlide(self.file))
+
+    def get_thumbnail(self, size, **kwargs):
+        # kfbslide never finds an associated "thumbnail" image and falls back
+        # to the whole lowest pyramid level, ignoring the size it is given.
+        from PIL import Image
+
+        thumbnail = super().get_thumbnail(size, **kwargs)
+        image = Image.fromarray(thumbnail)
+        image.thumbnail((size, size), Image.LANCZOS)
+        return np.asarray(image)

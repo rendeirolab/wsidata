@@ -90,10 +90,16 @@ def test_real_kfb_reads_partial_tiles_at_the_edge(test_real_kfb):
 
 def test_real_kfb_thumbnail(test_real_kfb):
     wsi = open_kfb(test_real_kfb)
+    # The lowest pyramid level, 300 x 184, is below the default size of 500,
+    # so it is returned unresized.
     thumbnail = wsi.get_thumbnail(as_array=True)
-    # kfbslide falls back to the lowest pyramid level, 300 x 184.
     assert thumbnail.shape == (184, 300, 3)
     assert thumbnail.mean() == pytest.approx(223.1, abs=2.0)
+
+    # kfbslide ignores the size it is asked for; the reader fits it itself.
+    small = wsi.get_thumbnail(as_array=True, size=100)
+    assert max(small.shape[:2]) <= 100
+    assert small.shape[0] / small.shape[1] == pytest.approx(736 / 1200, rel=0.1)
     wsi.close()
 
 
