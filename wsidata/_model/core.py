@@ -28,6 +28,20 @@ if TYPE_CHECKING:
 _UNSET = object()
 
 
+def _warn_if_zarr_v2_format(sdata_formats) -> None:
+    if sdata_formats is None:
+        return
+    formats = sdata_formats if isinstance(sdata_formats, list) else [sdata_formats]
+    if any(getattr(fmt, "zarr_format", None) == 2 for fmt in formats):
+        warnings.warn(
+            "Writing to Zarr v2 format is deprecated in spatialdata and will "
+            "be removed in a future version. Use Zarr v3 formats (the default) "
+            "instead.",
+            FutureWarning,
+            stacklevel=find_stack_level(),
+        )
+
+
 class WSIData(SpatialData):
     """
     A container class combining :class:`SpatialData <spatialdata.SpatialData>`
@@ -377,6 +391,7 @@ class WSIData(SpatialData):
         sdata_formats=None,
         *,
         format=_UNSET,
+        **kwargs,
     ):
         """Write the WSIData to a zarr store.
 
@@ -408,8 +423,14 @@ class WSIData(SpatialData):
         sdata_formats : optional
             The formats to write in, see
             :meth:`SpatialData.write <spatialdata.SpatialData.write>`.
+            Writing to Zarr v2 formats is deprecated; use Zarr v3 (the default).
         format : optional
             Deprecated alias of ``sdata_formats``, to be removed in 0.13.0.
+        **kwargs
+            Additional keyword arguments forwarded to
+            :meth:`SpatialData.write <spatialdata.SpatialData.write>` (e.g.
+            ``update_sdata_path``, ``shapes_geometry_encoding``,
+            ``raster_compressor``, ``convert_table_strings_to_categoricals``).
 
         """
         if format is not _UNSET:
@@ -427,6 +448,7 @@ class WSIData(SpatialData):
                 stacklevel=find_stack_level(),
             )
             sdata_formats = format
+        _warn_if_zarr_v2_format(sdata_formats)
         if file_path is not None:
             file_path = Path(file_path)
             if self.path is None:
@@ -451,6 +473,7 @@ class WSIData(SpatialData):
             overwrite=overwrite,
             consolidate_metadata=consolidate_metadata,
             sdata_formats=sdata_formats,
+            **kwargs,
         )
 
     def write_element(self, element_name, overwrite=False, **kwargs):
@@ -462,6 +485,7 @@ class WSIData(SpatialData):
         those files raises a ValueError instead.
 
         """
+        _warn_if_zarr_v2_format(kwargs.get("sdata_formats"))
         if overwrite and isinstance(element_name, str) and self.path is not None:
             for element_type, name, _ in self.gen_elements():
                 if name == element_name and (self.path / element_type / name).exists():

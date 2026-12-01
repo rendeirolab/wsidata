@@ -1,4 +1,5 @@
 import warnings
+from types import SimpleNamespace
 
 import dask.dataframe as dd
 import numpy as np
@@ -8,7 +9,7 @@ import zarr
 from anndata import AnnData
 from shapely import Polygon, box
 from spatialdata import SpatialData, read_zarr
-from spatialdata._io.format import SpatialDataContainerFormatV01
+from spatialdata._io.format import SpatialDataContainerFormatV02
 from spatialdata.models import Image2DModel, PointsModel, TableModel
 from xarray import DataArray
 
@@ -215,18 +216,28 @@ def test_write_does_not_warn_about_format(test_slide, tmp_path):
 
 
 @pytest.mark.parametrize("name", ["sdata_formats", "format"])
-def test_write_passes_sdata_formats(test_slide, tmp_path, name):
+def test_write_passes_sdata_formats(test_slide, tmp_path, monkeypatch, name):
     """The formats reach spatialdata, also by the deprecated name format"""
     wsi = open_wsi(test_slide, store=tmp_path / "s.zarr")
+    fmt = SpatialDataContainerFormatV02()
+    seen = {}
+    orig_write = SpatialData.write
+
+    def spy_write(self, *args, **kwargs):
+        seen.update(kwargs)
+        return orig_write(self, *args, **kwargs)
+
+    monkeypatch.setattr(SpatialData, "write", spy_write)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", FutureWarning)
-        wsi.write(**{name: SpatialDataContainerFormatV01()})
+        wsi.write(**{name: fmt})
+    assert seen["sdata_formats"] is fmt
     attrs = zarr.open_group(tmp_path / "s.zarr").attrs["spatialdata_attrs"]
-    assert attrs["version"] == "0.1"
+    assert attrs["version"] == "0.2"
 
 
 @pytest.mark.parametrize(
-    "fmt", [None, SpatialDataContainerFormatV01()], ids=["None", "V01"]
+    "fmt", [None, SpatialDataContainerFormatV02()], ids=["None", "V02"]
 )
 def test_write_format_is_deprecated(test_slide, tmp_path, fmt):
     """format warns, even as None, at the line of the caller"""
@@ -237,13 +248,63 @@ def test_write_format_is_deprecated(test_slide, tmp_path, fmt):
 
 
 @pytest.mark.parametrize(
-    "fmt", [None, SpatialDataContainerFormatV01()], ids=["None", "V01"]
+    "fmt", [None, SpatialDataContainerFormatV02()], ids=["None", "V02"]
 )
 def test_write_rejects_format_with_sdata_formats(test_slide, tmp_path, fmt):
     """format and its new name sdata_formats cannot both be passed"""
     wsi = open_wsi(test_slide, store=tmp_path / "s.zarr")
     with pytest.raises(TypeError, match="sdata_formats"):
-        wsi.write(sdata_formats=SpatialDataContainerFormatV01(), format=fmt)
+        wsi.write(sdata_formats=SpatialDataContainerFormatV02(), format=fmt)
+
+
+def test_write_forwards_kwargs(test_slide, tmp_path, monkeypatch):
+    """Extra SpatialData.write() kwargs are forwarded through WSIData.write()"""
+    store1 = tmp_path / "s1.zarr"
+    store2 = tmp_path / "s2.zarr"
+    wsi = open_wsi(test_slide, store=store1)
+    wsi.write()
+    assert wsi.path == store1
+
+    # End-to-end check with a real SpatialData.write kwarg
+    wsi.write(store2, update_sdata_path=False)
+    assert store2.exists()
+    assert wsi.path == store1
+
+    # Arbitrary newer kwargs (e.g. from spatialdata 0.8/0.9) also reach super().write
+    seen = {}
+    monkeypatch.setattr(SpatialData, "write", lambda self, *a, **kw: seen.update(kw))
+    wsi.write(
+        raster_compressor={"zstd": 3},
+        convert_table_strings_to_categoricals=True,
+    )
+    assert seen["raster_compressor"] == {"zstd": 3}
+    assert seen["convert_table_strings_to_categoricals"] is True
+
+
+@pytest.mark.parametrize(
+    "sdata_formats",
+    [
+        SimpleNamespace(zarr_format=2),
+        [SpatialDataContainerFormatV02(), SimpleNamespace(zarr_format=2)],
+    ],
+    ids=["single", "list"],
+)
+def test_write_zarr_v2_is_deprecated(test_slide, tmp_path, monkeypatch, sdata_formats):
+    """Writing with any Zarr v2 format warns at the caller's line"""
+    wsi = open_wsi(test_slide, store=tmp_path / "s.zarr")
+    monkeypatch.setattr(SpatialData, "write", lambda self, *a, **kw: None)
+    with pytest.warns(FutureWarning, match="Zarr v2") as record:
+        wsi.write(sdata_formats=sdata_formats)
+    assert record.pop(FutureWarning).filename == __file__
+
+
+def test_write_element_zarr_v2_is_deprecated(test_slide, tmp_path, monkeypatch):
+    """write_element() with a Zarr v2 format warns at the caller's line"""
+    wsi = open_wsi(test_slide, store=tmp_path / "s.zarr")
+    monkeypatch.setattr(SpatialData, "write_element", lambda self, *a, **kw: None)
+    with pytest.warns(FutureWarning, match="Zarr v2") as record:
+        wsi.write_element("tissues", sdata_formats=SimpleNamespace(zarr_format=2))
+    assert record.pop(FutureWarning).filename == __file__
 
 
 def test_write_without_store_goes_to_path(tmp_path):
