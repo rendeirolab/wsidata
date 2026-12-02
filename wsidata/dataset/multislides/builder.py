@@ -9,11 +9,7 @@ from typing import Type
 import geopandas as gpd
 import numpy as np
 import pandas as pd
-
-try:
-    from zarr.errors import PathNotFoundError as FeatureTableNotFoundError
-except ImportError:
-    from zarr.errors import GroupNotFoundError as FeatureTableNotFoundError
+from zarr.errors import GroupNotFoundError as FeatureTableNotFoundError
 
 from ..._utils import find_stack_level
 from .dataset import CachedFeaturesDataset, IterableFeaturesDataset
