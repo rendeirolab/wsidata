@@ -96,6 +96,10 @@ lint = "ruff check docs/source wsidata tests"
 
 [tool.uv]
 default-groups = ["dev", "docs"]
+# numcodecs 0.17 requires Python 3.12. docutils 0.23 needs Sphinx 9.2, which needs Python 3.13.
+constraint-dependencies = [
+    "numcodecs>=0.16.6,<0.17",
+]
 
 # Linux torch wheels default to the CUDA build, which drags in ~2.5 GB of
 # nvidia-* per environment. Nothing here needs a GPU, so develop and test
