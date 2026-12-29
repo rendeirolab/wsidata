@@ -292,7 +292,7 @@ class TissueImage(TissueContour):
     def mask(self):
         mask = None
         if self.mask_bg is not None:
-            mask = np.zeros_like(self.image[:, :, 0])
+            mask = np.zeros_like(self._image[:, :, 0])
             # Offset and scale the contour
             offset_x, offset_y = self.shape.bounds[:2]
             coords = np.array(self.shape.exterior.coords) - [offset_x, offset_y]
@@ -317,12 +317,14 @@ class TissueImage(TissueContour):
         if self.mask_bg is None:
             return None
         mask = self.mask
-        image = self.image.copy()
+        image = self._image.copy()
         if mask is not None:
             # Fill everything that is not the contour
             # (which is background) with 0
             image[mask != 1] = self.mask_bg
 
+        if self.format == "cyx":
+            image = image.transpose(2, 0, 1)
         return image
 
     _attrs = [
@@ -465,6 +467,7 @@ class TileImage:
         annot_mask=None,
         annot_shapes=None,
         annot_labels=None,
+        format: Literal["cyx", "yxc"] = "yxc",
     ):
         self.id = id
         self.x = x
@@ -475,16 +478,23 @@ class TileImage:
         self.annot_mask = annot_mask
         self.annot_shapes = annot_shapes
         self.annot_labels = annot_labels
+        self.format = format
+
+    @property
+    def _yxc_image(self):
+        if self.format == "cyx":
+            return self.image.transpose(1, 2, 0)
+        return self.image
 
     @property
     def width(self):
         """The width of the tile image."""
-        return self.image.shape[1]
+        return self._yxc_image.shape[1]
 
     @property
     def height(self):
         """The height of the tile image."""
-        return self.image.shape[0]
+        return self._yxc_image.shape[0]
 
     @cached_property
     def norm_annot_shapes(self):
@@ -535,8 +545,7 @@ class TileImage:
     @cached_property
     def _html_thumbnail(self) -> str:
         buffer = io.BytesIO()
-        image = self.image
-        image = fromarray(image)
+        image = fromarray(self._yxc_image)
         image.save(buffer, format="PNG")
         return base64.b64encode(buffer.getvalue()).decode("utf-8")
 
@@ -604,7 +613,7 @@ class TileImage:
         if ax is None:
             ax = plt.gca()
 
-        ax.imshow(self.image, **kwargs)
+        ax.imshow(self._yxc_image, **kwargs)
 
         # Create palette
         if self.has_annot:
@@ -907,11 +916,10 @@ class IterAccessor(object):
             img = tile.resize(img)
             img = cn_func(img)
 
-            if format == "cyx":
-                img = img.transpose(2, 0, 1)
-
             # Output image dimensions (after potential resize)
             out_h, out_w = img.shape[0], img.shape[1]
+            if format == "cyx":
+                img = img.transpose(2, 0, 1)
             # Downsample factor from level-0 coords to output pixel coords
             tile_w_base = tile_bbox.bounds[2] - tile_bbox.bounds[0]
             tile_h_base = tile_bbox.bounds[3] - tile_bbox.bounds[1]
@@ -966,4 +974,5 @@ class IterAccessor(object):
                 annot_mask=annot_mask,
                 annot_shapes=annot_shapes_out,
                 annot_labels=annot_labels_dict,
+                format=format,
             )
