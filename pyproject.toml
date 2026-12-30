@@ -117,6 +117,7 @@ constraint-dependencies = [
     "msgpack>=1.2.3",
     "idna>=3.15",
     "multidict>=6.9.1",
+    "pyarrow>=26.0.1",
 ]
 
 # Linux torch wheels default to the CUDA build, which drags in ~2.5 GB of
