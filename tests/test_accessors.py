@@ -10,6 +10,7 @@ import pytest
 import torch
 from anndata import AnnData
 from scipy import sparse
+from shapely.geometry import box
 
 from wsidata import open_wsi
 from wsidata.io import add_features, add_shapes, subset_tiles, update_shapes_data
@@ -140,6 +141,44 @@ class TestIterAccessor:
             assert it.image.shape == (2902, 1946, 3)
         else:
             assert it.image.shape == (3, 2902, 1946)
+
+    def test_iter_tissues_mask_cyx(self, wsidata):
+        """Regression: the mask of a cyx image was sized from its channel and
+        height axes, so reading mask or masked_image raised.
+        """
+        yxc = next(wsidata.iter.tissue_images("tissues", mask_bg=255))
+        cyx = next(wsidata.iter.tissue_images("tissues", mask_bg=255, format="cyx"))
+
+        np.testing.assert_array_equal(cyx.mask, yxc.mask)
+        np.testing.assert_array_equal(
+            cyx.masked_image, yxc.masked_image.transpose(2, 0, 1)
+        )
+
+    def test_iter_tiles_annotations_cyx(self, own_wsidata):
+        """Regression: the size of a cyx tile was read as (channel, height), so
+        its annotation mask was 3 px high and the shapes were scaled to that.
+        """
+        x, y, *_ = own_wsidata.shapes["tiles"].geometry.iloc[0].bounds
+        annot = gpd.GeoDataFrame(
+            {"name": ["a"]}, geometry=[box(x + 20, y + 40, x + 120, y + 90)]
+        )
+        add_shapes(own_wsidata, "annot", annot)
+        kwargs = dict(annot_key="annot", annot_names="name", annot_labels={"a": 1})
+        yxc = next(own_wsidata.iter.tile_images("tiles", **kwargs))
+        cyx = next(own_wsidata.iter.tile_images("tiles", format="cyx", **kwargs))
+
+        assert yxc.annot_mask.any()
+        np.testing.assert_array_equal(cyx.image, yxc.image.transpose(2, 0, 1))
+        np.testing.assert_array_equal(cyx.annot_mask, yxc.annot_mask)
+        assert (cyx.width, cyx.height) == (yxc.width, yxc.height)
+        assert cyx.downsample == yxc.downsample
+        for cyx_shape, yxc_shape in zip(cyx.norm_annot_shapes, yxc.norm_annot_shapes):
+            assert cyx_shape[0].equals(yxc_shape[0])
+
+    def test_iter_tiles_plot_cyx(self, wsidata):
+        it = next(wsidata.iter.tile_images("tiles", format="cyx"))
+        it.plot()
+        assert "<img" in it._repr_html_()
 
     def test_iter_tissues_plot(self, wsidata):
         it = next(wsidata.iter.tissue_images("tissues", mask_bg=True))
