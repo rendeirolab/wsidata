@@ -951,8 +951,15 @@ class IterAccessor(object):
                         holes = [
                             np.array(h.coords, dtype=np.int32) for h in geo.interiors
                         ]
-                        cv2.fillPoly(annot_mask, [cnt], int(label))  # noqa
-                        cv2.fillPoly(annot_mask, holes, 0)  # noqa
+                        if holes:
+                            # Cut the holes out before drawing, so that they
+                            # don't erase the annotations inside them
+                            region = np.zeros(mask_size, dtype=np.uint8)
+                            cv2.fillPoly(region, [cnt], 1)  # noqa
+                            cv2.fillPoly(region, holes, 0)  # noqa
+                            annot_mask[region == 1] = int(label)
+                        else:
+                            cv2.fillPoly(annot_mask, [cnt], int(label))  # noqa
                         # Clip annotation by tile; may become invalid
                         output_geo = clip_by_rect(geo, 0, 0, out_w, out_h)
                         if (not output_geo.is_valid) or output_geo.is_empty:
