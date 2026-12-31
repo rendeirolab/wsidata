@@ -175,6 +175,30 @@ class TestIterAccessor:
         for cyx_shape, yxc_shape in zip(cyx.norm_annot_shapes, yxc.norm_annot_shapes):
             assert cyx_shape[0].equals(yxc_shape[0])
 
+    @pytest.mark.parametrize("names", [["inner", "ring"], ["ring", "inner"]])
+    def test_iter_tiles_annotation_inside_a_hole(self, own_wsidata, names):
+        """Regression: the hole of an annotation erased the annotations drawn
+        before it, so the mask depended on the order of the annotations.
+        """
+        x, y, *_ = own_wsidata.shapes["tiles"].geometry.iloc[0].bounds
+        inner = box(x + 60, y + 60, x + 100, y + 100)
+        ring = box(x + 20, y + 20, x + 140, y + 140) - box(
+            x + 50, y + 50, x + 110, y + 110
+        )
+        shapes = {"inner": inner, "ring": ring}
+        annot = gpd.GeoDataFrame({"name": names}, geometry=[shapes[n] for n in names])
+        add_shapes(own_wsidata, "annot", annot)
+        labels = {"ring": 1, "inner": 2}
+        tile = next(
+            own_wsidata.iter.tile_images(
+                "tiles", annot_key="annot", annot_names="name", annot_labels=labels
+            )
+        )
+
+        for (px, py), label in {(80, 80): 2, (55, 80): 0, (35, 80): 1}.items():
+            row, col = int(py / tile.downsample), int(px / tile.downsample)
+            assert tile.annot_mask[row, col] == label
+
     def test_iter_tiles_plot_cyx(self, wsidata):
         it = next(wsidata.iter.tile_images("tiles", format="cyx"))
         it.plot()
